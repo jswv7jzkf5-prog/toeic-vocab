@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Part5 AI">
+  <meta name="theme-color" content="#2563eb">
+  <title>TOEIC Part 5 AIドリル</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-logo" aria-hidden="true">P5</span>
+          <div>
+            <h1 class="brand-title">TOEIC Part 5 AI</h1>
+            <p class="brand-sub">自動生成 ＆ 丁寧解説</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="streak-pill" id="headerStreakBadge" title="連続学習日数">
+            <span class="streak-flame" aria-hidden="true">🔥</span>
+            <span id="headerStreakText">0日</span>
+          </div>
+          <button type="button" class="icon-btn" id="btnThemeQuick" aria-label="テーマ切替"></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Screens -->
+    <main class="app-main">
+      <!-- ==================== HOME SCREEN ==================== -->
+      <section id="screen-home" class="screen active" aria-label="ホーム">
+        <!-- API Missing Banner -->
+        <div id="apiMissingBanner" class="alert-banner hidden">
+          <div class="alert-banner-text">
+            <strong>Gemini APIキーが未設定です</strong>
+            <span>設定画面から無料のAPIキーを登録すると、問題の自動生成とAI質問チャットが使えます。</span>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="btnGoSettingsFromBanner">設定する</button>
+        </div>
+
+        <!-- Daily Progress & Streak Card -->
+        <div class="card hero-card">
+          <div class="hero-top">
+            <div>
+              <div class="eyebrow">今日の目標進捗</div>
+              <div class="daily-figure">
+                <span id="homeDailyCount" class="daily-num">0</span>
+                <span class="daily-sep">/</span>
+                <span id="homeDailyGoal" class="daily-goal">5</span>
+                <span class="daily-unit">問</span>
+              </div>
+            </div>
+            <span id="homeDailyBadge" class="pill-badge pill-accent">あと5問で達成</span>
+          </div>
+          <div class="progress-track">
+            <div id="homeDailyBarFill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="streak-meta-row">
+            <span>連続学習: <strong id="homeStreakCount">0</strong>日</span>
+            <span>最長記録: <strong id="homeBestStreak">0</strong>日</span>
+          </div>
+          <div class="calendar-section">
+            <div class="calendar-header">
+              <span>直近28日間の学習カレンダー</span>
+              <span class="calendar-legend">
+                <i class="legend-dot dot-goal"></i>達成
+                <i class="legend-dot dot-partial"></i>学習
+              </span>
+            </div>
+            <div id="homeCalendarGrid" class="calendar-grid"></div>
+          </div>
+        </div>
+
+        <!-- Exercise Config & Launch Card -->
+        <div class="card">
+          <h2 class="card-title">出題条件を選んで演習</h2>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="homeDifficultySelect">難易度（目安スコア）</label>
+              <select id="homeDifficultySelect" class="select-input"></select>
+            </div>
+            <div class="field">
+              <label for="homeCategorySelect">ジャンル</label>
+              <select id="homeCategorySelect" class="select-input"></select>
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <div>
+              <div class="toggle-title">1問20秒タイマー（本番モード）</div>
+              <div class="toggle-desc">カウントダウン表示＋時間切れ判定をONにします</div>
+            </div>
+            <input type="checkbox" id="homeTimerToggle" class="switch-input" checked>
+          </label>
+
+          <div class="launch-buttons">
+            <button type="button" id="btnStartNormal" class="btn btn-primary btn-lg btn-block">
+              通常演習をスタート
+            </button>
+            <button type="button" id="btnStartWeak" class="btn btn-weak btn-block">
+              <div class="btn-dual-content">
+                <span class="btn-dual-title">苦手特化モードで演習</span>
+                <span id="weakPreviewText" class="btn-dual-sub">まずは数問解くと苦手タグが自動集計されます</span>
+              </div>
+            </button>
+            <button type="button" id="btnStartReviewDue" class="btn btn-outline btn-block">
+              <div class="btn-dual-content">
+                <span class="btn-dual-title">忘却曲線・復習モード</span>
+                <span class="btn-dual-sub">期限到来: <strong id="homeReviewDueCount">0</strong>問 / 全登録: <strong id="homeReviewTotalCount">0</strong>問</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== QUIZ SCREEN ==================== -->
+      <section id="screen-quiz" class="screen" aria-label="演習">
+        <!-- Quiz Status Bar -->
+        <div class="quiz-topbar">
+          <div class="quiz-topbar-left">
+            <span id="quizModeBadge" class="mode-badge">通常演習</span>
+            <span id="quizSessionCount" class="session-count">今回 1問目</span>
+          </div>
+          <span id="quizPrefetchBadge" class="prefetch-badge hidden"></span>
+        </div>
+
+        <!-- Timer Bar -->
+        <div id="quizTimerWrap" class="timer-wrap hidden">
+          <div class="timer-head">
+            <span class="timer-label">残り時間</span>
+            <span id="quizTimerText" class="timer-value">20.0s</span>
+          </div>
+          <div class="timer-track">
+            <div id="quizTimerBarFill" class="timer-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Loading Box -->
+        <div id="quizLoadingBox" class="card state-box hidden">
+          <div class="spinner" aria-hidden="true"></div>
+          <p id="quizLoadingText" class="state-title">AIがTOEIC Part 5の問題を作成中...</p>
+          <p class="state-sub">1問目を解いている裏で次の問題を先読みするので、2問目以降は待ち時間ほぼゼロになります。</p>
+        </div>
+
+        <!-- Error Box -->
+        <div id="quizErrorBox" class="card state-box hidden">
+          <div class="error-icon" aria-hidden="true">!</div>
+          <p id="quizErrorMessage" class="state-title">エラーが発生しました。</p>
+          <div class="state-actions">
+            <button type="button" id="btnRetryLoad" class="btn btn-primary">再試行する</button>
+            <button type="button" id="btnErrorGoSettings" class="btn btn-outline hidden">設定画面へ</button>
+          </div>
+        </div>
+
+        <!-- Question Card -->
+        <article id="quizCard" class="card question-card hidden">
+          <div class="question-tags">
+            <span id="quizDifficultyTag" class="tag tag-diff">600点レベル</span>
+            <span id="quizCategoryTag" class="tag tag-cat">品詞</span>
+            <span id="quizReviewStageTag" class="tag tag-stage hidden">復習 Stage 0</span>
+          </div>
+          <p id="quizQuestionText" class="question-sentence"></p>
+          <div id="quizChoicesList" class="choices-list"></div>
+        </article>
+
+        <!-- Explanation & Follow-up Card -->
+        <section id="explanationCard" class="card explanation-card hidden" aria-label="解説">
+          <div id="resultBanner" class="result-banner"></div>
+
+          <button type="button" id="btnToggleUnsure" class="btn-unsure">
+            ☆ 自信なし（復習リストに入れる）
+          </button>
+
+          <div class="exp-block exp-core">
+            <h3 class="exp-heading">3秒でわかる核心</h3>
+            <p id="expCorePoint" class="exp-body"></p>
+          </div>
+
+          <div class="exp-block">
+            <h3 class="exp-heading">文構造（SVOC）</h3>
+            <p id="expStructure" class="exp-body mono-structure"></p>
+          </div>
+
+          <div class="exp-block">
+            <h3 class="exp-heading">選択肢の消去法解説</h3>
+            <div id="expChoicesList" class="exp-choices-list"></div>
+          </div>
+
+          <div class="exp-block">
+            <h3 class="exp-heading">全訳</h3>
+            <p id="expTranslation" class="exp-body"></p>
+          </div>
+
+          <div class="exp-block">
+            <h3 class="exp-heading">重要語句</h3>
+            <ul id="expVocabList" class="vocab-list"></ul>
+          </div>
+
+          <!-- Follow-up Mini Chat -->
+          <div class="chat-panel">
+            <div class="chat-header">
+              <h3 class="exp-heading">「ここがモヤる」AI追加質問</h3>
+              <span class="chat-hint">この問題を前提に1〜2往復すぐ聞けます</span>
+            </div>
+            <div id="chatQuickChips" class="quick-chips"></div>
+            <div id="chatMessages" class="chat-messages"></div>
+            <form id="chatForm" class="chat-form">
+              <input type="text" id="chatInput" class="text-input" placeholder="例: なんでBはダメ？このthatは何？" autocomplete="off">
+              <button type="submit" id="btnChatSend" class="btn btn-primary btn-sm">送信</button>
+            </form>
+          </div>
+
+          <!-- Next Action Bar -->
+          <div class="quiz-footer-actions">
+            <button type="button" id="btnNextQuestion" class="btn btn-primary btn-lg btn-block">次の問題へ</button>
+            <button type="button" id="btnBackHomeFromQuiz" class="btn btn-ghost btn-block">ホームに戻る</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ==================== REVIEW SCREEN ==================== -->
+      <section id="screen-review" class="screen" aria-label="復習">
+        <div class="card">
+          <h2 class="card-title">忘却曲線・復習リスト</h2>
+          <p class="card-desc">誤答または「自信なし」にした問題が自動登録され、1日→3日→7日→14日→30日の間隔で再出題されます（API通信なしで即演習OK）。</p>
+          <div class="review-summary-grid">
+            <div class="mini-stat-box highlight">
+              <span class="mini-stat-label">復習タイミング到来</span>
+              <strong id="reviewDueCountNum" class="mini-stat-value">0</strong>
+            </div>
+            <div class="mini-stat-box">
+              <span class="mini-stat-label">復習リスト全件</span>
+              <strong id="reviewTotalCountNum" class="mini-stat-value">0</strong>
+            </div>
+          </div>
+          <div class="review-launch-row">
+            <button type="button" id="btnReviewStartDue" class="btn btn-primary">期限到来分を復習</button>
+            <button type="button" id="btnReviewStartAll" class="btn btn-outline">全件を復習</button>
+          </div>
+        </div>
+
+        <div class="segmented-tabs">
+          <button type="button" class="review-tab active" data-tab="due">期限到来</button>
+          <button type="button" class="review-tab" data-tab="all">全リスト</button>
+        </div>
+
+        <div id="reviewListContainer" class="review-list"></div>
+      </section>
+
+      <!-- ==================== ANALYSIS SCREEN ==================== -->
+      <section id="screen-analysis" class="screen" aria-label="分析">
+        <div class="stats-grid-4">
+          <div class="stat-tile">
+            <span class="stat-tile-label">累計解答</span>
+            <strong id="statTotalAttempts" class="stat-tile-val">0問</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-tile-label">総合正答率</span>
+            <strong id="statAccuracy" class="stat-tile-val">--%</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-tile-label">平均解答時間</span>
+            <strong id="statAvgTime" class="stat-tile-val">--秒</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-tile-label">復習登録</span>
+            <strong id="statMasteredOrReview" class="stat-tile-val">0問</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="card-title">弱点タグ別 正答率</h2>
+          </div>
+          <p id="weakSummaryBox" class="weak-summary"></p>
+          <button type="button" id="btnAnalysisStartWeak" class="btn btn-weak btn-block">
+            苦手ジャンルを集中特訓する
+          </button>
+          <div id="categoryChartContainer" class="cat-chart"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">直近の解答履歴</h2>
+          <div id="recentHistoryList" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS SCREEN ==================== -->
+      <section id="screen-settings" class="screen" aria-label="設定">
+        <div class="card">
+          <h2 class="card-title">Gemini API設定</h2>
+          <p class="card-desc">APIキーはこのブラウザの <code>localStorage</code> にのみ保存され、GitHubリポジトリや外部サーバーへ送信されません。</p>
+
+          <div class="field">
+            <label for="inputApiKey">Gemini APIキー</label>
+            <div class="input-with-btn">
+              <input type="password" id="inputApiKey" class="text-input" placeholder="AIzaSy..." autocomplete="off">
+              <button type="button" id="btnToggleApiKeyVis" class="btn btn-sm btn-outline">表示</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="inputModel">使用モデル名</label>
+            <input type="text" id="inputModel" class="text-input" value="gemini-2.5-flash" autocomplete="off">
+            <div id="modelPresetsWrap" class="quick-chips"></div>
+          </div>
+
+          <div class="settings-action-row">
+            <button type="button" id="btnTestApi" class="btn btn-outline">接続テスト</button>
+            <button type="button" id="btnSaveSettings" class="btn btn-primary">設定を保存</button>
+          </div>
+          <div id="apiTestResult" class="api-test-result"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">学習・表示設定</h2>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="inputDailyGoal">1日の目標問数</label>
+              <input type="number" id="inputDailyGoal" class="text-input" min="1" max="100" value="5">
+            </div>
+            <div class="field">
+              <label for="inputTimerSeconds">制限時間（秒）</label>
+              <input type="number" id="inputTimerSeconds" class="text-input" min="5" max="120" value="20">
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <div>
+              <div class="toggle-title">タイマー本番モード</div>
+              <div class="toggle-desc">出題時にカウントダウンを開始</div>
+            </div>
+            <input type="checkbox" id="inputTimerEnabled" class="switch-input" checked>
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <div class="toggle-title">裏で「先読み生成」を使う</div>
+              <div class="toggle-desc">解答中に次の問題を裏で生成して待ち時間を短縮</div>
+            </div>
+            <input type="checkbox" id="inputPrefetchEnabled" class="switch-input" checked>
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <div class="toggle-title">効果音（Web Audio API）</div>
+              <div class="toggle-desc">正解・連続正解・不正解の軽量サウンド</div>
+            </div>
+            <input type="checkbox" id="inputSoundEnabled" class="switch-input" checked>
+          </label>
+
+          <div class="field" style="margin-top: 12px;">
+            <label for="selectDarkMode">外観テーマ</label>
+            <select id="selectDarkMode" class="select-input">
+              <option value="auto">端末の設定に合わせる</option>
+              <option value="light">ライトモード</option>
+              <option value="dark">ダークモード</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">データ管理（バックアップ / 復元）</h2>
+          <p class="card-desc">機種変更やブラウザのキャッシュ削除に備えて、学習履歴・復習リストをJSONファイルで保存・復元できます。</p>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="chkExportApiKey">
+            <span>バックアップJSONにAPIキーも含める（通常はOFF推奨）</span>
+          </label>
+          <div class="settings-action-row">
+            <button type="button" id="btnExportJson" class="btn btn-outline">JSONを書き出す</button>
+            <button type="button" id="btnImportJson" class="btn btn-outline">JSONから復元</button>
+            <input type="file" id="inputImportFile" accept="application/json,.json" class="hidden">
+          </div>
+          <hr class="divider">
+          <button type="button" id="btnResetData" class="btn btn-danger-outline btn-block">学習データを初期化する</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="メインナビゲーション">
+      <button type="button" class="nav-item active" data-screen="home">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+        <span>ホーム</span>
+      </button>
+      <button type="button" class="nav-item" data-screen="quiz">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>演習</span>
+      </button>
+      <button type="button" class="nav-item" data-screen="review">
+        <div class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+          <span id="navReviewBadge" class="nav-badge hidden">0</span>
+        </div>
+        <span>復習</span>
+      </button>
+      <button type="button" class="nav-item" data-screen="analysis">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></svg>
+        <span>分析</span>
+      </button>
+      <button type="button" class="nav-item" data-screen="settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="confirmModalTitle" class="modal-title">確認</h3>
+      <p id="confirmModalMessage" class="modal-message"></p>
+      <div class="modal-actions">
+        <button type="button" id="btnConfirmCancel" class="btn btn-outline">キャンセル</button>
+        <button type="button" id="btnConfirmOk" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts in dependency order (no type="module" for zero CORS friction) -->
+  <script src="config.js"></script>
+  <script src="storage.js"></script>
+  <script src="api.js"></script>
+  <script src="quiz.js"></script>
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
